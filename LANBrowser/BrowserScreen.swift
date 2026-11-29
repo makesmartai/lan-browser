@@ -36,6 +36,9 @@ struct BrowserScreen: View {
     @StateObject private var network: LocalNetwork
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.interfaceIdiom) private var idiom
+    @Environment(\.hasVerticalBar) private var hasVerticalBar
+    @StateObject private var keyboard = KeyboardState()
     @FocusState private var addressFocused: Bool
     @AppStorage(OpenBookmarksIn.defaultsKey) private var openPreference = OpenBookmarksIn.newTab
     @AppStorage(PasswordPolicy.enabledKey) private var offerToSavePasswords = true
@@ -51,6 +54,13 @@ struct BrowserScreen: View {
     @ViewState private var showingTabs = false
     @ViewState private var hiddenResponse: UUID?
     @ViewState private var choosingScan = false
+    /// The iPhone Duo’s fold while the device is half folded, in window coordinates.
+    @ViewState private var windowFold: Fold?
+    /// Where the browser content starts in the window, to place the fold within it.
+    @ViewState private var contentOrigin = CGPoint.zero
+    /// Editing the address in the field below a side-to-side fold rather than in the sheet.
+    @ViewState private var inlineAddress = false
+    @ViewState private var addressSelection: TextSelection?
 
     init() {
         let devices = DeviceStore()
@@ -59,8 +69,28 @@ struct BrowserScreen: View {
     }
 
     private var tab: BrowserTab { session.selectedTab }
-    private var usesTopBar: Bool { BrowserLayout.usesTopBar(sizeClass) }
-    private var usesCompactBottomBar: Bool { BrowserLayout.usesCompactBottomBar(sizeClass) }
+    private var usesTopBar: Bool { BrowserLayout.usesTopBar(idiom: idiom, sizeClass: sizeClass) }
+    private var usesCompactBottomBar: Bool { BrowserLayout.usesCompactBottomBar(idiom: idiom, sizeClass: sizeClass) }
+    /// On the closed iPhone Duo the browser controls go in the system’s side strip, in the open
+    /// Duo’s order with Back at the top, and the floating bar keeps the menu and address.
+    private var controlsInSideStrip: Bool { usesCompactBottomBar && hasVerticalBar && split == nil }
+
+    /// The fold in the browser content’s own coordinates.
+    private var fold: Fold? { windowFold?.relative(to: contentOrigin) }
+
+    /// Half folded like a laptop with a keyboard up, the page keeps the top half and the
+    /// controls sit just below the fold, above the keyboard.
+    private var split: FoldSplit? {
+        guard let fold, fold.isHorizontal, !usesTopBar, keyboard.isVisible || inlineAddress,
+              noticeAccepted, sheet == nil, !editingAddress, !showingInfo, !showingSettings,
+              !showingTabs, renaming == nil else { return nil }
+        var barTop = fold.frame.maxY + FoldSplit.gap
+        // A keyboard reaching past the fold pushes the bar, and the page with it, up above it.
+        if let keyboardTop = keyboard.frame.map({ $0.minY - contentOrigin.y }) {
+            barTop = min(barTop, keyboardTop - FoldSplit.barHeight - FoldSplit.gap)
+        }
+        return FoldSplit(pageHeight: max(0, min(fold.frame.minY, barTop - FoldSplit.gap)), barTop: barTop)
+    }
 
     var body: some View {
         // On iPhone the browser controls live in the system bottom toolbar so that on the
@@ -71,6 +101,7 @@ struct BrowserScreen: View {
                 VStack(spacing: 0) {
                     if let issue = tab.certificateIssue {
                         CertificateStrip(issue: issue) { sheet = .certificate(issue) }
+                            .stripBeforeFold(fold)
                     }
                     responseBanner
                     BrowserWebView(webView: tab.webView)
@@ -97,17 +128,30 @@ struct BrowserScreen: View {
                         }
                         Button("Edit Address") { editAddress() }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .inFirstPane(of: fold)
                     .background(Color(uiColor: .systemBackground))
                 }
             }
             .overlay(alignment: .top) { loadingIndicator }
             .overlay(alignment: .bottom) { downloadIndicator }
+            // Only frames change between the layouts, so the web view keeps its keyboard focus.
+            .frame(maxHeight: split?.pageHeight ?? .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .overlay(alignment: .top) {
+                if let split {
+                    // Measured from the content’s top edge, not from below the top safe area.
+                    foldBar.padding(.top, split.barTop)
+                        .ignoresSafeArea(.container, edges: .top)
+                }
+            }
+            .ignoresSafeArea(.keyboard, edges: split == nil ? [] : .bottom)
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { contentOrigin = $0 }
             .safeAreaBar(edge: .bottom) {
-                if usesCompactBottomBar {
+                if usesCompactBottomBar && split == nil {
                     compactBottomBar
                 }
             }
+            .toolbar(split == nil ? .automatic : .hidden, for: .bottomBar)
             .navigationTitle(listPageTitle ?? "LAN Browser")
             .navigationBarTitleDisplayMode((usesTopBar || showsDone) && !tab.showingStartPage ? .inline : .automatic)
             .toolbar(tab.showingStartPage || usesTopBar || showsDone ? .visible : .hidden, for: .navigationBar)
@@ -117,13 +161,29 @@ struct BrowserScreen: View {
                 if show && !showingSettings { showingSettings = true }
             }
         }
+        .background {
+            // The whole window, so the keyboard never shrinks this view off the fold.
+            Color.clear
+                .ignoresSafeArea()
+                .onGeometryChange(for: Fold?.self, of: Fold.active(in:)) { found in
+                    // A keyboard reaching over the fold can move this view off it, so keep the
+                    // fold until the hinge says the device is no longer half folded.
+                    if found != nil || !keyboard.isVisible { windowFold = found }
+                }
+                .modifier(HingeWatch { partiallyOpen in
+                    if !partiallyOpen { windowFold = nil }
+                })
+        }
         .focusedSceneValue(\.browserActions, browserActions)
         .onChange(of: tab.address, initial: true) { _, value in
             if !editingAddress && !addressFocused { addressInput = value }
         }
         .onChange(of: addressFocused) { _, focused in
             // Leaving the field without going anywhere puts the current address back.
-            if !focused { addressInput = tab.address }
+            if !focused {
+                addressInput = tab.address
+                inlineAddress = false
+            }
         }
         .onChange(of: editingAddress) { _, editing in
             if editing { addressInput = tab.address }
@@ -381,6 +441,7 @@ struct BrowserScreen: View {
             } dismiss: {
                 hiddenResponse = response.id
             }
+            .stripBeforeFold(fold)
         }
     }
 
@@ -404,7 +465,9 @@ struct BrowserScreen: View {
 
     private var listPageTitle: String? {
         guard showsDone else { return nil }
-        return tab.title.isEmpty ? tab.address : tab.title
+        // A title, not an address to copy, so `%20` reads as a space.
+        guard tab.title.isEmpty else { return tab.title }
+        return tab.address.removingPercentEncoding ?? tab.address
     }
 
     @ToolbarContentBuilder private var browserToolbar: some ToolbarContent {
@@ -440,6 +503,9 @@ struct BrowserScreen: View {
                     Button("Add Bookmark", systemImage: "plus") { newBookmark() }
                 }
             }
+            if controlsInSideStrip {
+                sideStripItems
+            }
             if !usesCompactBottomBar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     backButton
@@ -447,7 +513,7 @@ struct BrowserScreen: View {
                     // A plain button (not an inline text field) so it still works when the
                     // system moves the toolbar into the iPhone Duo's side strip.
                     Button("Address", systemImage: tab.address.hasPrefix("https:") ? "lock" : "network") {
-                        editingAddress = true
+                        editAddress()
                     }
                     reloadButton
                     pageInfoButton
@@ -459,14 +525,62 @@ struct BrowserScreen: View {
     }
 
     private var compactBottomBar: some View {
+        glassBar(inSideStrip: controlsInSideStrip) { compactAddressButton }
+    }
+
+    /// If the strip runs short, the system moves the lowest-priority items into its overflow menu.
+    @ToolbarContentBuilder private var sideStripItems: some ToolbarContent {
+        if #available(iOS 27.0, *) {
+            ToolbarItemGroup(placement: .bottomBar) {
+                backButton
+                forwardButton
+            }
+            .visibilityPriority(.high)
+            ToolbarItemGroup(placement: .bottomBar) {
+                reloadButton
+                pageInfoButton
+                bookmarksMenu
+                // The bookmark list already puts Settings in the strip from its top bar.
+                if !tab.showingStartPage {
+                    Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                }
+            }
+            .visibilityPriority(.low)
+            ToolbarItem(placement: .bottomBar) { tabsMenu }
+                .visibilityPriority(.high)
+        }
+    }
+
+    /// The bar below a side-to-side fold: the address is edited in place, and the keyboard
+    /// can be put away without reaching up to the page.
+    private var foldBar: some View {
+        glassBar {
+            foldAddressField
+        } trailing: {
+            Button("Hide Keyboard", systemImage: "keyboard.chevron.compact.down") { hideKeyboard() }
+                .labelStyle(.iconOnly)
+                .font(.body.weight(.medium))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+    }
+
+    private func glassBar<Address: View, Trailing: View>(
+        inSideStrip: Bool = false,
+        @ViewBuilder address: () -> Address,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) -> some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                backButton
-                    .labelStyle(.iconOnly)
-                    .font(.body.weight(.medium))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: .circle)
+                if !inSideStrip {
+                    backButton
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.medium))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
 
                 HStack(spacing: 0) {
                     pageMenu
@@ -475,25 +589,32 @@ struct BrowserScreen: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
 
-                    compactAddressButton
+                    address()
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
 
-                    reloadButton
-                        .labelStyle(.iconOnly)
-                        .font(.body.weight(.medium))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    // As in Safari, typing an address gives the field Reload’s room.
+                    if !inSideStrip && !(split != nil && addressFocused) {
+                        reloadButton
+                            .labelStyle(.iconOnly)
+                            .font(.body.weight(.medium))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
                 }
                 .padding(.horizontal, 4)
                 .glassEffect(.regular.interactive(), in: .capsule)
 
-                tabsMenu
-                    .labelStyle(.iconOnly)
-                    .font(.body.weight(.medium))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: .circle)
+                if !inSideStrip {
+                    tabsMenu
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.medium))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
+
+                trailing()
             }
             .tint(.primary)
             .padding(.horizontal, 16)
@@ -508,7 +629,7 @@ struct BrowserScreen: View {
 
     private var compactAddressButton: some View {
         Button {
-            editingAddress = true
+            editAddress()
         } label: {
             HStack(spacing: 5) {
                 if !tab.showingStartPage && tab.certificateIssue != nil {
@@ -529,6 +650,32 @@ struct BrowserScreen: View {
             .frame(maxWidth: .infinity)
         }
         .accessibilityLabel(tab.showingStartPage ? "Enter Address" : "Address, \(compactAddressLabel)")
+    }
+
+    private var foldAddressField: some View {
+        HStack(spacing: 5) {
+            Image(systemName: tab.address.hasPrefix("https:") ? "lock.fill" : "network")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Address · wifi.makesmart.ai", text: $addressInput, selection: $addressSelection)
+                .font(.subheadline.weight(.medium))
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .focused($addressFocused)
+                .onSubmit { open(addressInput) }
+                .accessibilityLabel("Web address")
+                // Address chosen from the toolbar: the field appears with the split, then takes focus.
+                .onAppear { if inlineAddress { addressFocused = true } }
+                // Selected, so typing replaces the current address.
+                .onChange(of: addressFocused) { _, focused in
+                    if focused { addressSelection = TextSelection(range: addressInput.startIndex..<addressInput.endIndex) }
+                }
+        }
+        .padding(.horizontal, 6)
     }
 
     private var pageMenu: some View {
@@ -653,7 +800,19 @@ struct BrowserScreen: View {
     }
 
     private func editAddress() {
-        if usesTopBar { addressFocused = true } else { editingAddress = true }
+        if usesTopBar {
+            addressFocused = true
+        } else if fold?.isHorizontal == true {
+            inlineAddress = true
+        } else {
+            editingAddress = true
+        }
+    }
+
+    private func hideKeyboard() {
+        addressFocused = false
+        inlineAddress = false
+        tab.webView.endEditing(true)
     }
 
     private func showTabs() {
@@ -729,14 +888,15 @@ struct BrowserScreen: View {
 enum BrowserLayout {
     /// iPad, and the Mac running the iPad app, get a Safari-style top bar at full width. Every iPhone,
     /// even an unfolded iPhone Duo, keeps the bottom toolbar so the system can move it into the side strip.
-    @MainActor static func usesTopBar(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
-        UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+    /// Reads the idiom from the view’s traits (`\.interfaceIdiom`), not from `UIDevice`.
+    static func usesTopBar(idiom: UIUserInterfaceIdiom, sizeClass: UserInterfaceSizeClass?) -> Bool {
+        idiom == .pad && sizeClass == .regular
     }
 
     /// Compact-width screens (standard iPhones and narrow iPad Slide Over / Split View) use a
     /// Safari-style compact bottom bar so Tabs and the menu never spill into an overflow button.
-    @MainActor static func usesCompactBottomBar(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
-        !usesTopBar(sizeClass) && sizeClass == .compact
+    static func usesCompactBottomBar(idiom: UIUserInterfaceIdiom, sizeClass: UserInterfaceSizeClass?) -> Bool {
+        !usesTopBar(idiom: idiom, sizeClass: sizeClass) && sizeClass == .compact
     }
 }
 
@@ -764,6 +924,39 @@ extension FocusedValues {
     var browserActions: BrowserActions? {
         get { self[BrowserActionsKey.self] }
         set { self[BrowserActionsKey.self] = newValue }
+    }
+}
+
+/// Reports whether the hinge is partially open, on systems that report the hinge.
+private struct HingeWatch: ViewModifier {
+    let changed: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.onHingeChange { _, context in
+                changed(context.hinge?.status == .partiallyOpen)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Where the page ends and the bar below a side-to-side fold starts, in content coordinates.
+private struct FoldSplit {
+    static let barHeight: CGFloat = 44
+    static let gap: CGFloat = 8
+    var pageHeight: CGFloat
+    var barTop: CGFloat
+}
+
+private extension View {
+    /// A strip’s text and buttons stay before a fold that runs top to bottom, while its
+    /// background still spans the page.
+    func stripBeforeFold(_ fold: Fold?) -> some View {
+        leadingOfFold(fold)
+            .background(Color(uiColor: .secondarySystemBackground))
+            .overlay(alignment: .bottom) { Divider() }
     }
 }
 

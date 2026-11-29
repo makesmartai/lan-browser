@@ -109,7 +109,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         guard let webView = loadedWebView else { return }
         let displayedURL = pageError == nil ? (webView.url ?? requestedURL) : (requestedURL ?? webView.url)
         address = displayedURL?.absoluteString ?? ""
-        title = webView.title ?? ""
+        // A page that failed before loading never had a title; the old page’s would mislabel it.
+        title = pageError == nil || requestedURL == webView.url ? webView.title ?? "" : ""
         canGoBack = webView.canGoBack
         canGoForward = webView.canGoForward
         isLoading = webView.isLoading
@@ -233,6 +234,8 @@ extension BrowserTab: WKNavigationDelegate {
         if navigationAction.targetFrame?.isMainFrame == true, let blocked = BlockedPorts.message(for: url) {
             decisionHandler(.cancel)
             requestedURL = url
+            // Cancelled before WebKit starts it, so the previous page’s response must go here.
+            response = nil
             pageError = blocked
             synchronize()
             return
