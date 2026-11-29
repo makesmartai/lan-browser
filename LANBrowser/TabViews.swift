@@ -1,14 +1,25 @@
 import SwiftUI
 
+// Explicit wrapper name avoids the SDK’s same-named State macro.
+private typealias ViewState<Value> = SwiftUI.State<Value>
+
 /// Safari-style tab overview: a grid of page thumbnails with close buttons.
 struct TabSwitcher: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var session: BrowserSession
     @ObservedObject var devices: DeviceStore
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.interfaceIdiom) private var idiom
+    @ViewState private var grid = GridShape(width: 0, foldWidth: nil)
 
-    // Two columns on iPhone, more on a wide iPad or Mac window.
-    private let columns = [GridItem(.adaptive(minimum: 160), spacing: 16)]
+    /// Two columns on iPhone, more on a wide iPad or Mac window. Across the iPhone Duo’s
+    /// fold the count stays even and the gaps are as wide as the fold, so no thumbnail sits on it.
+    private var columns: [GridItem] {
+        let spacing = max(16, grid.foldWidth ?? 0)
+        let fitting = max(1, Int((grid.width - 32 + spacing) / (160 + spacing)))
+        let count = grid.foldWidth != nil && fitting > 1 && fitting % 2 == 1 ? fitting - 1 : fitting
+        return Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
+    }
 
     var body: some View {
         NavigationStack {
@@ -29,11 +40,14 @@ struct TabSwitcher: View {
                 }
                 .onAppear { proxy.scrollTo(session.selectedID, anchor: .center) }
             }
+            .onGeometryChange(for: GridShape.self) { proxy in
+                GridShape(width: proxy.size.width, foldWidth: Fold.verticalWidth(in: proxy))
+            } action: { grid = $0 }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(session.tabs.count == 1 ? "1 Tab" : "\(session.tabs.count) Tabs")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if BrowserLayout.usesTopBar(sizeClass) {
+                if BrowserLayout.usesTopBar(idiom: idiom, sizeClass: sizeClass) {
                     ToolbarItem(placement: .topBarLeading) { newTabButton }
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 } else {
@@ -43,6 +57,11 @@ struct TabSwitcher: View {
                 }
             }
         }
+    }
+
+    private struct GridShape: Equatable {
+        var width: CGFloat
+        var foldWidth: CGFloat?
     }
 
     private var newTabButton: some View {

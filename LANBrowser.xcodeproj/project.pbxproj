@@ -37,6 +37,7 @@
 		0000000000000000000000E4 /* PasswordAutofill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000080 /* PasswordAutofill.swift */; };
 		0000000000000000000000E5 /* FaviconPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000081 /* FaviconPolicy.swift */; };
 		0000000000000000000000E6 /* FaviconLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000082 /* FaviconLoader.swift */; };
+		0000000000000000000000E7 /* AdaptiveLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000083 /* AdaptiveLayout.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -72,6 +73,7 @@
 		000000000000000000000080 /* PasswordAutofill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordAutofill.swift; sourceTree = "<group>"; };
 		000000000000000000000081 /* FaviconPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaviconPolicy.swift; sourceTree = "<group>"; };
 		000000000000000000000082 /* FaviconLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaviconLoader.swift; sourceTree = "<group>"; };
+		000000000000000000000083 /* AdaptiveLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveLayout.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -121,6 +123,7 @@
 				00000000000000000000007D /* PasswordCapture.swift */,
 				00000000000000000000007C /* PasswordStore.swift */,
 				00000000000000000000007B /* PasswordPolicy.swift */,
+				000000000000000000000083 /* AdaptiveLayout.swift */,
 				000000000000000000000069 /* Assets.xcassets */,
 				00000000000000000000006A /* Info.plist */,
 				00000000000000000000006B /* PrivacyInfo.xcprivacy */,
@@ -229,6 +232,7 @@
 				0000000000000000000000E1 /* PasswordCapture.swift in Sources */,
 				0000000000000000000000E0 /* PasswordStore.swift in Sources */,
 				0000000000000000000000DF /* PasswordPolicy.swift in Sources */,
+				0000000000000000000000E7 /* AdaptiveLayout.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */
