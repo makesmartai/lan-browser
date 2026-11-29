@@ -1,0 +1,19 @@
+LANBrowser.xcodeproj/project.pbxproj
+  s_98c737e80071f5::t_23c7b28712b7de 344,354,372,382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "062523d379fb16d97bcd2766c7d51540dff0f00e",
+  "prompts": {},
+  "sessions": {
+    "s_98c737e80071f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "458417f5-ed48-4590-a7e1-cedcd95da3a2",
+        "model": "unknown"
+      },
+      "human_author": "jesse goodier <31039225+jessegoodier@users.noreply.github.com>"
+    }
+  }
+}
