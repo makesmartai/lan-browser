@@ -1,0 +1,31 @@
+AGENTS.md
+  s_98c737e80071f5::t_c20b2e398d19e4 21,90
+LANBrowser.xcodeproj/project.pbxproj
+  s_98c737e80071f5::t_7f1bbdb53727eb 44,138,157-158,356,384
+LANBrowser.xcodeproj/xcshareddata/xcschemes/LANBrowser.xcscheme
+  s_98c737e80071f5::t_67c4ce8250cf0d 18,48,65
+LANBrowser/AdaptiveLayout.swift
+  s_98c737e80071f5::t_21228d24fc8707 101-121
+LANBrowser/BrowserScreen.swift
+  s_98c737e80071f5::t_d8979f01f5f1f3 40,74-76,468-470,506-508,528-551,570,576-583,597,608-615
+README.md
+  s_98c737e80071f5::t_3939b7cec99846 77
+docs/TESTING.md
+  s_98c737e80071f5::t_9fbbb6245cb543 105-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "00f9bb39810dc4eb001972a70dbbded397e43f42",
+  "prompts": {},
+  "sessions": {
+    "s_98c737e80071f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "458417f5-ed48-4590-a7e1-cedcd95da3a2",
+        "model": "unknown"
+      },
+      "human_author": "jesse goodier <31039225+jessegoodier@users.noreply.github.com>"
+    }
+  }
+}
