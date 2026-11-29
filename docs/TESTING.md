@@ -102,6 +102,8 @@ After a scan with **Local Network Features** on, the fixture should appear in **
 
 Use a device or the Device Hub fold controls; `simctl` can’t fold the simulator.
 
+- Closed, on the outer display, with a page showing: confirm the side strip shows Back, Forward, Reload, Page Info, Bookmarks, Settings and Tabs, top to bottom, with no “…” overflow, and the bottom bar has only the menu and the address. Try each button, and a touch-and-hold on Tabs. On the bookmark list, confirm Settings and **+** sit at the top of the strip and Settings appears once. With the keyboard up, the strip shows Back and “…”; confirm the rest are in that menu.
+
 - Hold the device half folded like a laptop, fold side to side, with a page loaded. Confirm the page fills the screen across the fold while no keyboard is up.
 - Tap the address. Confirm no sheet opens: the page moves above the fold, a bar with the address field (its text selected) sits just below the fold, and the keyboard fills the rest. Type an address and press Go, and confirm the page loads and the full-screen layout returns.
 - On the fixture’s `/login` page, tap Username. Confirm the page moves above the fold with the field visible, typing goes into the field without the keyboard closing, and **Hide Keyboard** brings the full layout back.

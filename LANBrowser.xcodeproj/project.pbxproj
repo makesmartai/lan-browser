@@ -41,7 +41,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		00000000000000000000000A /* LAN Browser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "LAN Browser.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		00000000000000000000000A /* LANBrowser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LANBrowser.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000064 /* Address.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Address.swift; sourceTree = "<group>"; };
 		000000000000000000000065 /* Bookmarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bookmarks.swift; sourceTree = "<group>"; };
 		000000000000000000000066 /* BrowserModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserModel.swift; sourceTree = "<group>"; };
@@ -135,7 +135,7 @@
 		000000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				00000000000000000000000A /* LAN Browser.app */,
+				00000000000000000000000A /* LANBrowser.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -154,8 +154,8 @@
 			buildRules = (
 			);
 			name = LANBrowser;
-			productName = "LAN Browser";
-			productReference = 00000000000000000000000A /* LAN Browser.app */;
+			productName = LANBrowser;
+			productReference = 00000000000000000000000A /* LANBrowser.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -353,7 +353,7 @@
 				);
 				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jesse.lanbrowser;
-				PRODUCT_NAME = "LAN Browser";
+				PRODUCT_NAME = LANBrowser;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -381,7 +381,7 @@
 				);
 				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jesse.lanbrowser;
-				PRODUCT_NAME = "LAN Browser";
+				PRODUCT_NAME = LANBrowser;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;

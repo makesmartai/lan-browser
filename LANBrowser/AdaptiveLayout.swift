@@ -98,3 +98,24 @@ extension EnvironmentValues {
         set { self[InterfaceIdiomKey.self] = newValue }
     }
 }
+
+/// Whether the system puts bars in a vertical strip on this display, as on the closed iPhone Duo.
+// A hand-written key rather than @Entry: CodeQL's traced Swift build can't load macro plugins.
+private struct VerticalBarKey: EnvironmentKey, UITraitBridgedEnvironmentKey {
+    static let defaultValue = false
+
+    static func read(from traitCollection: UITraitCollection) -> Bool {
+        guard #available(iOS 27.1, *) else { return false }
+        return traitCollection.verticalBarEdge != .unspecified
+    }
+
+    // The system decides where the vertical bar goes, so there is nothing to write back.
+    static func write(to mutableTraits: inout UIMutableTraits, value: Bool) {}
+}
+
+extension EnvironmentValues {
+    var hasVerticalBar: Bool {
+        get { self[VerticalBarKey.self] }
+        set { self[VerticalBarKey.self] = newValue }
+    }
+}

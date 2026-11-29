@@ -37,6 +37,7 @@ struct BrowserScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.interfaceIdiom) private var idiom
+    @Environment(\.hasVerticalBar) private var hasVerticalBar
     @StateObject private var keyboard = KeyboardState()
     @FocusState private var addressFocused: Bool
     @AppStorage(OpenBookmarksIn.defaultsKey) private var openPreference = OpenBookmarksIn.newTab
@@ -70,6 +71,9 @@ struct BrowserScreen: View {
     private var tab: BrowserTab { session.selectedTab }
     private var usesTopBar: Bool { BrowserLayout.usesTopBar(idiom: idiom, sizeClass: sizeClass) }
     private var usesCompactBottomBar: Bool { BrowserLayout.usesCompactBottomBar(idiom: idiom, sizeClass: sizeClass) }
+    /// On the closed iPhone Duo the browser controls go in the system’s side strip, in the open
+    /// Duo’s order with Back at the top, and the floating bar keeps the menu and address.
+    private var controlsInSideStrip: Bool { usesCompactBottomBar && hasVerticalBar && split == nil }
 
     /// The fold in the browser content’s own coordinates.
     private var fold: Fold? { windowFold?.relative(to: contentOrigin) }
@@ -461,7 +465,9 @@ struct BrowserScreen: View {
 
     private var listPageTitle: String? {
         guard showsDone else { return nil }
-        return tab.title.isEmpty ? tab.address : tab.title
+        // A title, not an address to copy, so `%20` reads as a space.
+        guard tab.title.isEmpty else { return tab.title }
+        return tab.address.removingPercentEncoding ?? tab.address
     }
 
     @ToolbarContentBuilder private var browserToolbar: some ToolbarContent {
@@ -497,6 +503,9 @@ struct BrowserScreen: View {
                     Button("Add Bookmark", systemImage: "plus") { newBookmark() }
                 }
             }
+            if controlsInSideStrip {
+                sideStripItems
+            }
             if !usesCompactBottomBar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     backButton
@@ -516,7 +525,30 @@ struct BrowserScreen: View {
     }
 
     private var compactBottomBar: some View {
-        glassBar { compactAddressButton }
+        glassBar(inSideStrip: controlsInSideStrip) { compactAddressButton }
+    }
+
+    /// If the strip runs short, the system moves the lowest-priority items into its overflow menu.
+    @ToolbarContentBuilder private var sideStripItems: some ToolbarContent {
+        if #available(iOS 27.0, *) {
+            ToolbarItemGroup(placement: .bottomBar) {
+                backButton
+                forwardButton
+            }
+            .visibilityPriority(.high)
+            ToolbarItemGroup(placement: .bottomBar) {
+                reloadButton
+                pageInfoButton
+                bookmarksMenu
+                // The bookmark list already puts Settings in the strip from its top bar.
+                if !tab.showingStartPage {
+                    Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                }
+            }
+            .visibilityPriority(.low)
+            ToolbarItem(placement: .bottomBar) { tabsMenu }
+                .visibilityPriority(.high)
+        }
     }
 
     /// The bar below a side-to-side fold: the address is edited in place, and the keyboard
@@ -535,17 +567,20 @@ struct BrowserScreen: View {
     }
 
     private func glassBar<Address: View, Trailing: View>(
+        inSideStrip: Bool = false,
         @ViewBuilder address: () -> Address,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) -> some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                backButton
-                    .labelStyle(.iconOnly)
-                    .font(.body.weight(.medium))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: .circle)
+                if !inSideStrip {
+                    backButton
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.medium))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
 
                 HStack(spacing: 0) {
                     pageMenu
@@ -559,7 +594,7 @@ struct BrowserScreen: View {
                         .contentShape(Rectangle())
 
                     // As in Safari, typing an address gives the field Reload’s room.
-                    if !(split != nil && addressFocused) {
+                    if !inSideStrip && !(split != nil && addressFocused) {
                         reloadButton
                             .labelStyle(.iconOnly)
                             .font(.body.weight(.medium))
@@ -570,12 +605,14 @@ struct BrowserScreen: View {
                 .padding(.horizontal, 4)
                 .glassEffect(.regular.interactive(), in: .capsule)
 
-                tabsMenu
-                    .labelStyle(.iconOnly)
-                    .font(.body.weight(.medium))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: .circle)
+                if !inSideStrip {
+                    tabsMenu
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.medium))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
 
                 trailing()
             }
